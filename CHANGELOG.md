@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). During `0.x`, compatibility is described in each release's notes.
 
+## [0.3.0] - 2026-12-07
+
+- Add a macOS settings tab to install, update, and remove the Finder Quick Action (`~/Library/Services/*.workflow`) in one click directly inside Obsidian, without downloading a GitHub ZIP archive, opening a terminal, or installing Python 3.
+- Automatically detect the current vault identifier (`appId`, falling back to vault name), support English and Chinese Finder menu labels with automatic cleanup of duplicate owned entries, preview the exact destination path and shell script before installation, and refuse to overwrite or delete symlinks or unrelated workflows.
+- Add a shortcut button to open macOS **System Settings → General → Login Items & Extensions → Finder** (`x-apple.systempreferences:com.apple.LoginItems-Settings.extension`).
+- Hide the newly opened window immediately after plugin load when Finder cold-starts Obsidian (`app.hide()`) or opens a previously closed vault (`window.hide()`), keeping Obsidian running quietly in the background without auto-quitting. This behavior is configurable via **Hide window after Finder launch** (enabled by default). Already-open vaults stay completely untouched in the background.
+- Batch multiple Markdown files into a single URI (`sources`) during cold starts so files selected together are not dropped before Obsidian finishes initializing its `open-url` listener, while remaining backward compatible with single-file `source` workflows.
+- Keep `scripts/finder-action.py` in sync as an optional manual CLI generator.
+- Include `styles.css` in the release build and package for theme-compatible script preview styling without inline styles.
+
 ## [0.2.2] - 2026-10-13
 
 - Complete PDF validation, exclusive numbered saving, and temporary-file cleanup synchronously after native printing. This avoids lost asynchronous filesystem callbacks after the print child window closes on older Electron installers, which could leave an export unfinished and block the next request.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the one Finder Quick Action. Run manually; never runs inside the plugin."""
+"""Optional CLI generator for the Finder Quick Action. Kept in sync with src/workflow.ts."""
 import argparse
 import json
 import plistlib
@@ -19,14 +19,31 @@ if args.output.suffix != '.workflow':
     parser.error('--output must end in .workflow')
 
 script = '''set -eu
+cold=0
+if ! /usr/bin/pgrep -x Obsidian >/dev/null 2>&1; then
+  cold=1
+fi
+files=()
 for selected_file in "$@"; do
   case "$selected_file" in
-    *.[mM][dD]|*.[mM][aA][rR][kK][dD][oO][wW][nN]) ;;
-    *) continue ;;
+    *.[mM][dD]|*.[mM][aA][rR][kK][dD][oO][wW][nN]) files+=("$selected_file") ;;
   esac
-  encoded_file=$(/usr/bin/osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]); }' "$selected_file")
-  /usr/bin/open -g -j -a Obsidian "obsidian://finder-pdf?vault=VAULT_ID&source=${encoded_file}"
 done
+[ "${#files[@]}" -gt 0 ] || exit 0
+if [ "$cold" -eq 1 ] && [ "${#files[@]}" -gt 1 ]; then
+  encoded_list=$(/usr/bin/osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(JSON.stringify(argv)); }' "${files[@]}")
+  /usr/bin/open -g -j -a Obsidian "obsidian://finder-pdf?vault=VAULT_ID&sources=${encoded_list}&cold=1"
+elif [ "$cold" -eq 1 ]; then
+  for selected_file in "${files[@]}"; do
+    encoded_file=$(/usr/bin/osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]); }' "$selected_file")
+    /usr/bin/open -g -j -a Obsidian "obsidian://finder-pdf?vault=VAULT_ID&source=${encoded_file}&cold=1"
+  done
+else
+  for selected_file in "${files[@]}"; do
+    encoded_file=$(/usr/bin/osascript -l JavaScript -e 'function run(argv) { return encodeURIComponent(argv[0]); }' "$selected_file")
+    /usr/bin/open -g -a Obsidian "obsidian://finder-pdf?vault=VAULT_ID&source=${encoded_file}"
+  done
+fi
 '''.replace('VAULT_ID', quote(args.vault, safe=''))
 
 action = {
@@ -68,11 +85,12 @@ info = {
     'CFBundleDevelopmentRegion': args.language,
     'CFBundleShortVersionString': manifest['version'],
     'NSServices': [{
-    'NSMenuItem': {'default': menu_name},
-    'NSMessage': 'runWorkflowAsService', 'NSIconName': 'NSActionTemplate',
-    'NSRequiredContext': {'NSApplicationIdentifier': 'com.apple.finder'},
-    'NSSendFileTypes': ['net.daringfireball.markdown'],
-}]}
+        'NSMenuItem': {'default': menu_name},
+        'NSMessage': 'runWorkflowAsService', 'NSIconName': 'NSActionTemplate',
+        'NSRequiredContext': {'NSApplicationIdentifier': 'com.apple.finder'},
+        'NSSendFileTypes': ['net.daringfireball.markdown'],
+    }],
+}
 contents = args.output / 'Contents'
 contents.mkdir(parents=True, exist_ok=True)
 for name, data in [('document.wflow', workflow), ('Info.plist', info)]:

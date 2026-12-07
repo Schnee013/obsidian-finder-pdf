@@ -69,11 +69,19 @@ class FinderActionTests(unittest.TestCase):
             workflow = plistlib.loads((output / 'Contents/document.wflow').read_bytes())
             params = workflow['actions'][0]['action']['ActionParameters']
             script = params['COMMAND_STRING']
-            self.assertIn('vault=' + quote(vault, safe='') + '&source=${encoded_file}', script)
+            encoded_vault = quote(vault, safe='')
+            self.assertIn(f'vault={encoded_vault}&source=${{encoded_file}}', script)
+            self.assertIn(f'vault={encoded_vault}&source=${{encoded_file}}&cold=1', script)
+            self.assertIn(f'vault={encoded_vault}&sources=${{encoded_list}}&cold=1', script)
             self.assertNotIn('$(echo unsafe)', script)
+            self.assertIn('/usr/bin/pgrep -x Obsidian', script)
             self.assertIn('/usr/bin/open -g -j -a Obsidian', script)
+            self.assertIn('/usr/bin/open -g -a Obsidian', script)
             self.assertEqual(params['source'], script)
             self.assertEqual(params['inputMethod'], 1)
+            if sys.platform == 'darwin':
+                syntax = subprocess.run(['/bin/zsh', '-n', '-c', script], capture_output=True, text=True)
+                self.assertEqual(syntax.returncode, 0, syntax.stderr)
 
     def test_invalid_bundle_extension_does_not_create_files(self):
         with tempfile.TemporaryDirectory() as directory:

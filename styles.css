@@ -1,0 +1,26 @@
+.finder-pdf-preview {
+  margin-top: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.finder-pdf-preview summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.finder-pdf-preview-meta {
+  margin: var(--size-4-2) 0;
+  word-break: break-all;
+}
+
+.finder-pdf-preview-code {
+  margin: 0;
+  padding: var(--size-4-3);
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  overflow-x: auto;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
+  user-select: text;
+}

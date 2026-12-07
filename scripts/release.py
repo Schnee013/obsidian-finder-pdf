@@ -29,10 +29,10 @@ license_text = (root / 'LICENSE').read_text().strip()
 if license_text not in (root / 'main.js').read_text():
     raise SystemExit('Build main.js with the full license notice before packaging.')
 
-files = ['main.js', 'manifest.json', 'LICENSE', 'README.md', 'README.zh-CN.md', 'scripts/finder-action.py']
+files = ['main.js', 'manifest.json', 'styles.css', 'LICENSE', 'README.md', 'README.zh-CN.md', 'scripts/finder-action.py']
 output = root / 'dist'
 output.mkdir(exist_ok=True)
-for name in ['main.js', 'manifest.json']:
+for name in ['main.js', 'manifest.json', 'styles.css']:
     (output / name).write_bytes((root / name).read_bytes())
 archive = output / f'finder-pdf-{version}.zip'
 with ZipFile(archive, 'w', compression=ZIP_DEFLATED, compresslevel=9) as bundle:
@@ -43,7 +43,7 @@ with ZipFile(archive, 'w', compression=ZIP_DEFLATED, compresslevel=9) as bundle:
         entry.create_system = 3
         entry.external_attr = 0o100644 << 16
         bundle.writestr(entry, (root / name).read_bytes())
-assets = [output / 'main.js', output / 'manifest.json', archive]
+assets = [output / 'main.js', output / 'manifest.json', output / 'styles.css', archive]
 (output / 'SHA256SUMS').write_text(''.join(
     f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n' for path in assets
 ))

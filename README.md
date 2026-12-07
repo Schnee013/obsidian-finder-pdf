@@ -12,9 +12,10 @@ Export Markdown files from Finder with the native PDF renderer, including files 
 
 There is no standalone app, extra PDF renderer, HTTP server, or background daemon. Read [Compatibility and limitations](#compatibility-and-limitations) and [File access and security disclosures](#file-access-and-security-disclosures) before use.
 
-## What's new in 0.3.0
+## What's new in 0.3.x
 
-- **One-click Quick Action setup inside Obsidian:** Earlier versions required downloading a release ZIP from GitHub and running a Python script in Terminal. Starting with `0.3.0`, open **Settings → Finder PDF** and click **Install** to generate the Finder Quick Action (`~/Library/Services/*.workflow`) directly inside Obsidian, with your current vault ID and preferred menu language pre-configured. You can preview the exact destination path and shell script before clicking **Install**, and click **Remove** anytime to uninstall it cleanly.
+- **One-click Quick Action setup inside Obsidian (`0.3.0`):** Earlier versions required downloading a release ZIP from GitHub and running a Python script in Terminal. Starting with `0.3.0`, open **Settings → Finder PDF** and click **Install** to generate the Finder Quick Action (`~/Library/Services/*.workflow`) directly inside Obsidian, with your current vault ID and preferred menu language pre-configured. You can preview the exact destination path and shell script before clicking **Install**, and click **Remove** anytime to uninstall it cleanly.
+- **Declarative settings search (`0.3.1`):** Migrated the Settings tab to Obsidian 1.13+'s declarative `getSettingDefinitions()` API (`this.update()` + `setDestructive()`), making Finder PDF options searchable inside Obsidian's Settings modal, and cleared all automated source-code review warnings.
 - **Auto-hide after Finder cold start (stays in background):** When Finder launches Obsidian from a closed state, Obsidian's main process still briefly shows the window before plugins load. In `0.3.0`, Finder PDF automatically hides that newly opened window (`app.hide()`) right after loading and leaves Obsidian running quietly in the background (without auto-quitting), so subsequent exports stay completely silent and fast. This toggle is optional in Settings.
 - **Multi-file cold-start batching:** Selecting multiple Markdown files while Obsidian is closed now passes them in a single URI (`sources`) so none are dropped before Obsidian finishes registering its `open-url` listener.
 
@@ -126,13 +127,14 @@ The build outputs unminified CommonJS `main.js` with zero third-party runtime de
 
 ## Validation scope
 
+- **`0.3.1` validation (2026-12-08):** Verified on macOS 26.0.1 (build 25A362) with Obsidian 1.15.1 (installer 1.15.1 / Electron 43.8.9): declarative settings definitions (`getSettingDefinitions()`), `this.update()`, `setDestructive()`, `eslint-plugin-obsidianmd` + `typescript-eslint` strict checks (0 warnings/errors across all modified and new files `src/main.ts`, `src/settings.ts`, `src/workflow.ts`, `src/files.ts`, `src/i18n.ts`), cold-start auto-hide, warm-start numbered copy, and clean exit.
 - **`0.3.0` manual validation (2026-12-07):** macOS 26.0.1 (build 25A362), Obsidian 1.15.1 (installer 1.8.9 / Electron 34.3.0).
   - Replaced an existing `0.2.2` workflow in `~/Library/Services/` via `installWorkflow()`; both generated plists passed `/usr/bin/plutil -lint`.
   - **Cold start (single file, Chinese text + inline MathJax `$E = mc^2$`):** Obsidian briefly activated at ~1.15s, auto-hid into the background at ~2.53s (`(hidden)`), exported a valid 47,554-byte PDF beside the source in ~4.6s, cleaned its temporary directory, and remained running hidden in the background.
   - **Warm start (collision copy while hidden):** Stayed `(hidden)` with zero focus stealing, saved `cold-one(1).pdf` (47,554 bytes) in ~1.8s, preserved original PDF bytes, and cleaned its temporary directory.
   - **Cold start (multi-file batch, 2 files via `sources`):** Briefly activated at ~1.41s, auto-hid and returned focus to the previous app at ~2.76s, exported both valid PDFs (`batch-a.pdf` and `batch-b.pdf`) in ~4.8s, and cleaned temporary directories.
 - **Earlier baseline validation (`0.1.0` / `0.2.2`, 2026-10-13):** macOS 26.0.1, Obsidian 1.14.4 (installer 1.8.9 / Electron 34.3.0) covering tables, code blocks, callouts, relative-path images, native Mermaid trust prompts, and repeated numbered exports.
-- **Automated tests:** 37 tests (`node:test` + `unittest`) covering collision numbering, concurrency, localized errors, workflow plist parity between TypeScript and Python, `plutil -lint`, `zsh -n`, symlink and foreign-workflow refusal, atomic rollback on rename failure, cold-start `app.hide()`, closed-vault `window.hide()`, warm-start non-hiding/non-focusing, `hideOnLaunch: false`, and batched `sources` exports.
+- **Automated tests:** 38 tests (`node:test` + `unittest`) covering collision numbering, concurrency, localized errors, workflow plist parity between TypeScript and Python, `plutil -lint`, `zsh -n`, symlink and foreign-workflow refusal, atomic rollback on rename failure, cold-start `app.hide()`, closed-vault `window.hide()`, warm-start non-hiding/non-focusing, `hideOnLaunch: false`, batched `sources` exports, and declarative `getSettingDefinitions()` / `setDestructive()` / `update()` settings behavior.
 
 CI does not run Obsidian and cannot substitute for native rendering checks. Fresh macOS installations and other macOS/Obsidian versions have not been manually validated.
 

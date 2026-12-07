@@ -12,9 +12,10 @@
 
 无独立应用、额外 PDF 渲染器、HTTP 服务或常驻守护进程。使用前请阅读[兼容性与限制](#兼容性与限制)及[文件访问与安全披露](#文件访问与安全披露)。
 
-## 0.3.0 更新说明
+## 0.3.x 更新说明
 
-- **插件内一键安装 Finder 快速操作：** 旧版本需要额外前往 GitHub Release 下载 ZIP 并在终端运行 Python 脚本。从 `0.3.0` 起，直接在 **设置 → Finder PDF** 中点击 **安装** 即可在本地生成 `~/Library/Services/*.workflow`，自动填入当前仓库 ID 与所选菜单语言；安装前可展开预览完整目标路径与 Shell 脚本，随时一键 **卸载**。
+- **插件内一键安装 Finder 快速操作（`0.3.0`）：** 旧版本需要额外前往 GitHub Release 下载 ZIP 并在终端运行 Python 脚本。从 `0.3.0` 起，直接在 **设置 → Finder PDF** 中点击 **安装** 即可在本地生成 `~/Library/Services/*.workflow`，自动填入当前仓库 ID 与所选菜单语言；安装前可展开预览完整目标路径与 Shell 脚本，随时一键 **卸载**。
+- **支持 Obsidian 设置搜索（`0.3.1`）：** 设置页迁移至 Obsidian 1.13+ 声明式 `getSettingDefinitions()` API（改用 `this.update()` 与 `setDestructive()`），选项可直接被设置窗口搜索到，并清零社区目录 `Source Code` 自动审核告警。
 - **冷启动闪现后自动隐藏并留在后台：** 当 Obsidian 未运行时由 Finder 触发导出，Obsidian 主程序会在插件加载前短暂显示一次主窗口。`0.3.0` 在插件加载后会立即自动隐藏该窗口（`app.hide()`），将焦点交回原应用，并让 Obsidian 保留在后台运行（不自动退出），后续导出即可真正零闪现、即时完成。该行为可在设置页关闭。
 - **冷启动多选批量导出：** 在 Obsidian 未运行时同时选中多个 Markdown 文件，现已合并为单个 URI（`sources`）传入，避免后续文件在 Obsidian 完成 `open-url` 监听注册前被丢弃。
 
@@ -126,13 +127,14 @@ npm run package
 
 ## 验证范围
 
+- **`0.3.1` 实测（2026-12-08）：** 在 macOS 26.0.1（25A362）、Obsidian 1.15.1（安装器 1.15.1 / Electron 43.8.9）上验证声明式设置页（`getSettingDefinitions()`）、`this.update()`、`setDestructive()`、`eslint-plugin-obsidianmd` 与 `typescript-eslint` 严格检查（`src/main.ts`、`src/settings.ts`、`src/workflow.ts`、`src/files.ts`、`src/i18n.ts` 均 0 错误 / 0 警告）、冷启动自动隐藏、热启动编号导出与正常退出。
 - **`0.3.0` 人工实测（2026-12-07）：** macOS 26.0.1（25A362）、Obsidian 1.15.1（安装器 1.8.9 / Electron 34.3.0）。
   - 使用 `installWorkflow()` 就地升级已有 `0.2.2` 工作流，生成的两个 plist 均通过 `/usr/bin/plutil -lint`。
   - **冷启动（单文件，含中文与行内公式 `$E = mc^2$`）：** Obsidian 约 `1.15s` 短暂出现，约 `2.53s` 自动隐藏回后台（`(hidden)`），约 `4.6s` 在源目录生成有效的 47,554 字节 PDF，临时目录正常清理，Obsidian 保持后台隐藏运行。
   - **热启动（后台隐藏状态下同名冲突导出）：** 全程保持 `(hidden)`、零抢焦点，约 `1.8s` 保存 `cold-one(1).pdf`（47,554 字节），原 PDF 字节不变，临时目录正常清理。
   - **冷启动（多选 2 文件，经 `sources` 批量传入）：** 约 `1.41s` 短暂出现，约 `2.76s` 自动隐藏并将焦点交回原前台应用，约 `4.8s` 同时完成 `batch-a.pdf` 与 `batch-b.pdf` 导出，无丢文件，临时目录正常清理。
 - **历史基线实测（`0.1.0` / `0.2.2`，2026-10-13）：** macOS 26.0.1、Obsidian 1.14.4（安装器 1.8.9 / Electron 34.3.0），覆盖表格、代码块、提示框、相对路径图片、原生 Mermaid 信任提示与连续编号导出。
-- **自动化测试：** 37 项测试（`node:test` + `unittest`），覆盖编号保存、并发导出、本地化报错、TS 与 Python 工作流 plist 一致性、`plutil -lint`、`zsh -n`、符号链接与第三方工作流保护、重命名失败回滚、冷启动 `app.hide()`、新开仓库 `window.hide()`、热启动不隐藏/不聚焦、`hideOnLaunch: false` 与多文件 `sources` 批量导出。
+- **自动化测试：** 38 项测试（`node:test` + `unittest`），覆盖编号保存、并发导出、本地化报错、TS 与 Python 工作流 plist 一致性、`plutil -lint`、`zsh -n`、符号链接与第三方工作流保护、重命名失败回滚、冷启动 `app.hide()`、新开仓库 `window.hide()`、热启动不隐藏/不聚焦、`hideOnLaunch: false`、多文件 `sources` 批量导出，以及声明式 `getSettingDefinitions()` / `setDestructive()` / `update()` 设置页行为。
 
 CI 不运行 Obsidian，不能代替原生渲染检查；全新系统安装与其他 macOS/Obsidian 版本尚未人工验证。
 

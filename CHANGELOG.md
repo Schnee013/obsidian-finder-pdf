@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). During `0.x`, compatibility is described in each release's notes.
 
+## [0.3.1] - 2026-12-08
+
+- Migrate `FinderPdfSettingTab` to Obsidian 1.13+'s declarative `getSettingDefinitions()` API and refresh with `this.update()`, so Finder PDF options appear in Obsidian's settings search.
+- Replace deprecated `ButtonComponent.setWarning()` with `setDestructive()` on the Quick Action removal button.
+- Type `loadData()` results explicitly as `unknown` in `src/main.ts` to eliminate the `@typescript-eslint/no-unsafe-assignment` review warning.
+- Refresh the declarative settings tab after `loadSettings()` resolves so persisted preferences appear accurately in settings search and initial render.
+
 ## [0.3.0] - 2026-12-07
 
 - Add a macOS settings tab to install, update, and remove the Finder Quick Action (`~/Library/Services/*.workflow`) in one click directly inside Obsidian, without downloading a GitHub ZIP archive, opening a terminal, or installing Python 3.

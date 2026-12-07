@@ -1,6 +1,18 @@
-.finder-pdf-preview {
-  margin-top: var(--size-4-2);
-  margin-bottom: var(--size-4-4);
+.finder-pdf-preview-row {
+  display: block;
+}
+
+.finder-pdf-preview-row .setting-item-info {
+  margin-right: 0;
+}
+
+.finder-pdf-preview-row .setting-item-name:empty,
+.finder-pdf-preview-row .setting-item-control:empty {
+  display: none;
+}
+
+.finder-pdf-preview-row .setting-item-description {
+  padding-top: 0;
 }
 
 .finder-pdf-preview summary {

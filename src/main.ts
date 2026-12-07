@@ -76,13 +76,15 @@ function hideWindowAfterLaunch(host: HostWindow, coldStart: boolean): void {
 
 export default class FinderPdf extends Plugin {
   settings: FinderPdfSettings = normalizeSettings(null, 'en');
+  private settingTab: FinderPdfSettingTab | null = null;
   private settingsReady: Promise<void> = Promise.resolve();
   private queue: Promise<unknown> = Promise.resolve();
   private stopped = false;
 
   onload(): void {
     this.settings = normalizeSettings(null, getLanguage());
-    this.addSettingTab(new FinderPdfSettingTab(this.app, this));
+    this.settingTab = new FinderPdfSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
     if (!Platform.isMacOS) return;
 
     const host = window as unknown as HostWindow;
@@ -157,8 +159,9 @@ export default class FinderPdf extends Plugin {
   onunload(): void { this.stopped = true; }
 
   async loadSettings(): Promise<void> {
-    const saved = await this.loadData();
+    const saved: unknown = await this.loadData();
     this.settings = normalizeSettings(saved, getLanguage());
+    if (!this.stopped) this.settingTab?.update();
   }
 
   async saveSettings(): Promise<void> {

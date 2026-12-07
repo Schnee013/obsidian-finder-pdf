@@ -1,8 +1,18 @@
-import { App, getLanguage, Notice, Platform, Plugin, PluginSettingTab, Setting } from 'obsidian';
-import { formatMessage, messagesFor } from './i18n.ts';
+import {
+  App,
+  getLanguage,
+  Notice,
+  Platform,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  type SettingDefinitionItem,
+} from 'obsidian';
+import { formatMessage, messagesFor, type Messages } from './i18n.ts';
 import {
   BUNDLE_IDENTIFIER,
   buildShellScript,
+  defaultMenuLanguage,
   inspectInstalledWorkflows,
   installWorkflow,
   SYSTEM_SETTINGS_URL,
@@ -17,11 +27,26 @@ export interface FinderPdfSettings {
   hideOnLaunch: boolean;
 }
 
+type FinderPdfSettingKey = keyof FinderPdfSettings;
+
 export interface FinderPdfSettingsHost extends Plugin {
   settings: FinderPdfSettings;
   saveSettings(): Promise<void>;
   getVaultIdentifier(): string;
   getServicesDir(): string;
+}
+
+interface QuickActionViewState {
+  vaultId: string;
+  servicesDir: string;
+  targetPath: string;
+  version: string;
+  language: MenuLanguage;
+  ownedEntries: OwnedWorkflowEntry[];
+  statusText: string;
+  primaryLabel: string;
+  highlightPrimary: boolean;
+  blocked: boolean;
 }
 
 export class FinderPdfSettingTab extends PluginSettingTab {
@@ -33,16 +58,7 @@ export class FinderPdfSettingTab extends PluginSettingTab {
     this.icon = 'file-down';
   }
 
-  display(): void {
-    const { containerEl } = this;
-    const messages = messagesFor(getLanguage());
-    containerEl.empty();
-
-    if (!Platform.isMacOS) {
-      containerEl.createEl('p', { text: messages.settingsMacOnly, cls: 'setting-item-description' });
-      return;
-    }
-
+  private describeQuickAction(messages: Messages): QuickActionViewState {
     const language = this.plugin.settings.menuLanguage;
     const vaultId = this.plugin.getVaultIdentifier();
     const vaultName = this.app.vault.getName();
@@ -115,97 +131,177 @@ export class FinderPdfSettingTab extends PluginSettingTab {
       primaryLabel = messages.settingsActionInstall;
     }
 
-    new Setting(containerEl).setName(messages.settingsQuickActionHeading).setHeading();
+    return {
+      vaultId,
+      servicesDir,
+      targetPath,
+      version,
+      language,
+      ownedEntries,
+      statusText,
+      primaryLabel,
+      highlightPrimary: !targetOwned || reasons.length > 0,
+      blocked,
+    };
+  }
 
-    const statusSetting = new Setting(containerEl)
-      .setName(messages.settingsStatusName)
-      .setDesc(statusText)
-      .addButton(button => {
-        button.setButtonText(primaryLabel).setDisabled(blocked);
-        if (!targetOwned || reasons.length > 0) button.setCta();
-        button.onClick(() => {
-          try {
-            const result = installWorkflow({
-              vault: vaultId,
-              language: this.plugin.settings.menuLanguage,
-              version,
-              servicesDir,
-              messages,
-            });
-            const wasUpdate = result.replaced || result.removedOtherLanguages.length > 0;
-            new Notice(wasUpdate ? messages.workflowUpdatedNotice : messages.workflowInstalledNotice);
-          } catch (error) {
-            console.error('Finder PDF:', error);
-            new Notice(`${messages.workflowInstallFailed}${error instanceof Error ? error.message : String(error)}`);
-          }
-          this.display();
-        });
-      });
+  getSettingDefinitions(): SettingDefinitionItem<FinderPdfSettingKey>[] {
+    const appLanguage = getLanguage();
+    const messages = messagesFor(appLanguage);
 
-    if (ownedEntries.length > 0) {
-      statusSetting.addButton(button => {
-        button
-          .setButtonText(messages.settingsActionRemove)
-          .setWarning()
-          .onClick(() => {
-            try {
-              const removed = uninstallWorkflows(servicesDir, messages);
-              new Notice(removed.length > 0 ? messages.workflowRemovedNotice : messages.workflowNothingToRemove);
-            } catch (error) {
-              console.error('Finder PDF:', error);
-              new Notice(`${messages.workflowRemoveFailed}${error instanceof Error ? error.message : String(error)}`);
-            }
-            this.display();
-          });
-      });
+    if (!Platform.isMacOS) {
+      return [{
+        name: messages.settingsQuickActionHeading,
+        desc: messages.settingsMacOnly,
+        searchable: false,
+      }];
     }
 
-    new Setting(containerEl)
-      .setName(messages.settingsLanguageName)
-      .setDesc(messages.settingsLanguageDesc)
-      .addDropdown(dropdown => {
-        dropdown
-          .addOption('en', messages.settingsLanguageEn)
-          .addOption('zh', messages.settingsLanguageZh)
-          .setValue(language)
-          .onChange(async value => {
-            this.plugin.settings.menuLanguage = value === 'zh' ? 'zh' : 'en';
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
+    const initialState = this.describeQuickAction(messages);
 
-    new Setting(containerEl)
-      .setName(messages.settingsEnableMacName)
-      .setDesc(messages.settingsEnableMacDesc)
-      .addButton(button => {
-        button.setButtonText(messages.settingsOpenSystemSettings).onClick(() => {
-          window.open(SYSTEM_SETTINGS_URL, '_external');
-        });
-      });
+    return [
+      {
+        type: 'group',
+        heading: messages.settingsQuickActionHeading,
+        items: [
+          {
+            name: messages.settingsStatusName,
+            desc: initialState.statusText,
+            aliases: ['Finder', 'workflow', 'Quick Action', 'Services'],
+            render: (setting: Setting) => {
+              const currentMessages = messagesFor(getLanguage());
+              const state = this.describeQuickAction(currentMessages);
+              setting.setDesc(state.statusText);
+              setting.addButton(button => {
+                button.setButtonText(state.primaryLabel).setDisabled(state.blocked);
+                if (state.highlightPrimary) button.setCta();
+                button.onClick(() => {
+                  try {
+                    const result = installWorkflow({
+                      vault: state.vaultId,
+                      language: state.language,
+                      version: state.version,
+                      servicesDir: state.servicesDir,
+                      messages: currentMessages,
+                    });
+                    const wasUpdate = result.replaced || result.removedOtherLanguages.length > 0;
+                    new Notice(wasUpdate ? currentMessages.workflowUpdatedNotice : currentMessages.workflowInstalledNotice);
+                  } catch (error) {
+                    console.error('Finder PDF:', error);
+                    new Notice(`${currentMessages.workflowInstallFailed}${error instanceof Error ? error.message : String(error)}`);
+                  }
+                  this.update();
+                });
+              });
 
-    const preview = containerEl.createEl('details', { cls: 'finder-pdf-preview' });
-    preview.createEl('summary', { text: messages.settingsPreviewSummary });
-    preview.createEl('p', {
-      cls: 'setting-item-description finder-pdf-preview-meta',
-      text: formatMessage(messages.settingsPreviewMeta, {
-        path: targetPath,
-        bundleId: BUNDLE_IDENTIFIER,
-      }),
-    });
-    const pre = preview.createEl('pre', { cls: 'finder-pdf-preview-code' });
-    pre.createEl('code', { text: buildShellScript(vaultId, messages).trimEnd() });
+              if (state.ownedEntries.length > 0) {
+                setting.addButton(button => {
+                  button
+                    .setButtonText(currentMessages.settingsActionRemove)
+                    .setDestructive()
+                    .onClick(() => {
+                      try {
+                        const removed = uninstallWorkflows(state.servicesDir, currentMessages);
+                        new Notice(removed.length > 0 ? currentMessages.workflowRemovedNotice : currentMessages.workflowNothingToRemove);
+                      } catch (error) {
+                        console.error('Finder PDF:', error);
+                        new Notice(`${currentMessages.workflowRemoveFailed}${error instanceof Error ? error.message : String(error)}`);
+                      }
+                      this.update();
+                    });
+                });
+              }
+            },
+          },
+          {
+            name: messages.settingsLanguageName,
+            desc: messages.settingsLanguageDesc,
+            control: {
+              type: 'dropdown',
+              key: 'menuLanguage',
+              defaultValue: defaultMenuLanguage(appLanguage),
+              options: {
+                en: messages.settingsLanguageEn,
+                zh: messages.settingsLanguageZh,
+              },
+            },
+          },
+          {
+            name: messages.settingsEnableMacName,
+            desc: messages.settingsEnableMacDesc,
+            render: (setting: Setting) => {
+              const currentMessages = messagesFor(getLanguage());
+              setting.addButton(button => {
+                button.setButtonText(currentMessages.settingsOpenSystemSettings).onClick(() => {
+                  window.open(SYSTEM_SETTINGS_URL, '_external');
+                });
+              });
+            },
+          },
+          {
+            name: messages.settingsPreviewSummary,
+            searchable: false,
+            render: (setting: Setting) => {
+              const currentMessages = messagesFor(getLanguage());
+              const vaultId = this.plugin.getVaultIdentifier();
+              const targetPath = workflowPath(this.plugin.settings.menuLanguage, this.plugin.getServicesDir());
+              setting.setName('');
+              setting.settingEl.addClass('finder-pdf-preview-row');
+              const preview = setting.descEl.createEl('details', { cls: 'finder-pdf-preview' });
+              preview.createEl('summary', { text: currentMessages.settingsPreviewSummary });
+              preview.createEl('p', {
+                cls: 'setting-item-description finder-pdf-preview-meta',
+                text: formatMessage(currentMessages.settingsPreviewMeta, {
+                  path: targetPath,
+                  bundleId: BUNDLE_IDENTIFIER,
+                }),
+              });
+              const pre = preview.createEl('pre', { cls: 'finder-pdf-preview-code' });
+              pre.createEl('code', { text: buildShellScript(vaultId, currentMessages).trimEnd() });
+              return () => {
+                preview.remove();
+                setting.settingEl.removeClass('finder-pdf-preview-row');
+              };
+            },
+          },
+        ],
+      },
+      {
+        type: 'group',
+        heading: messages.settingsWindowHeading,
+        items: [
+          {
+            name: messages.settingsHideOnLaunchName,
+            desc: messages.settingsHideOnLaunchDesc,
+            control: {
+              type: 'toggle',
+              key: 'hideOnLaunch',
+              defaultValue: true,
+            },
+          },
+        ],
+      },
+    ];
+  }
 
-    new Setting(containerEl).setName(messages.settingsWindowHeading).setHeading();
+  getControlValue(key: string): unknown {
+    if (key === 'menuLanguage') return this.plugin.settings.menuLanguage;
+    if (key === 'hideOnLaunch') return this.plugin.settings.hideOnLaunch;
+    return super.getControlValue(key);
+  }
 
-    new Setting(containerEl)
-      .setName(messages.settingsHideOnLaunchName)
-      .setDesc(messages.settingsHideOnLaunchDesc)
-      .addToggle(toggle => {
-        toggle.setValue(this.plugin.settings.hideOnLaunch).onChange(async value => {
-          this.plugin.settings.hideOnLaunch = value;
-          await this.plugin.saveSettings();
-        });
-      });
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    if (key === 'menuLanguage') {
+      this.plugin.settings.menuLanguage = value === 'zh' ? 'zh' : 'en';
+      await this.plugin.saveSettings();
+      this.update();
+      return;
+    }
+    if (key === 'hideOnLaunch') {
+      this.plugin.settings.hideOnLaunch = Boolean(value);
+      await this.plugin.saveSettings();
+      return;
+    }
+    await super.setControlValue(key, value);
   }
 }
